@@ -1,0 +1,341 @@
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #16140f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+@keyframes tickpulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ===== SCREEN SWITCHING (menu <-> waiting <-> game) ===== */
+.screen.hidden {
+  display: none !important;
+}
+
+.spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid #322d25;
+  border-top-color: #e0a857;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+/* ===== MENU: mode cards ===== */
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  text-align: left;
+  cursor: pointer;
+  padding: 34px;
+  min-height: 320px;
+  background: linear-gradient(165deg, #241f17, #1d1912);
+  border: 1px solid #322d25;
+  border-radius: 18px;
+  font-family: 'Hanken Grotesk', sans-serif;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease;
+}
+
+.mode-card:hover {
+  border-color: #6b5733;
+  background: linear-gradient(165deg, #2a2419, #211d15);
+  transform: translateY(-4px);
+  box-shadow: 0 24px 50px -24px rgba(224, 168, 87, .3);
+}
+
+.mode-icon-wrap {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1a1610;
+  border: 1px solid;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3);
+}
+
+.mode-meta {
+  margin-top: auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 20px;
+  border-top: 1px solid #2a261f;
+}
+
+@media (max-width: 860px) {
+  .mode-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ===== DIFFICULTY MODAL ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 9, 6, .7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+
+.modal-overlay.hidden {
+  display: none;
+}
+
+.modal-box {
+  width: 100%;
+  max-width: 420px;
+  background: linear-gradient(165deg, #241f17, #1d1912);
+  border: 1px solid #322d25;
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .8);
+}
+
+.difficulty-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.difficulty-btn {
+  height: 56px;
+  border-radius: 10px;
+  border: 1px solid #322d25;
+  background: #211e18;
+  color: #cfc7b9;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: border-color .15s ease, background .15s ease, transform .1s ease;
+}
+
+.difficulty-btn span {
+  font-size: 9px;
+  font-weight: 600;
+  color: #8a8275;
+  letter-spacing: .04em;
+}
+
+.difficulty-btn:hover {
+  border-color: #6b5733;
+  background: #272319;
+  transform: translateY(-2px);
+}
+
+/* ===== RESPONSIVE LAYOUT =====
+   Desktop: board on the left, a 340px rail on the right stacking
+   opponent card / move history / player card / controls.
+   Narrow viewports: single column, move history hidden, opponent card
+   above the board, player card + controls below it. */
+.layout {
+  display: grid;
+  grid-template-columns: max-content 340px;
+  grid-template-areas:
+    "board opp"
+    "board moves"
+    "board player"
+    "board controls";
+  column-gap: 30px;
+  row-gap: 16px;
+  align-items: start;
+}
+
+.area-board { grid-area: board; }
+.area-opp { grid-area: opp; }
+.area-moves { grid-area: moves; }
+.area-player { grid-area: player; }
+.area-controls { grid-area: controls; }
+
+@media (max-width: 860px) {
+  /* Switch from a 2-column grid to a single centered flex column.
+     `order` repositions items regardless of DOM order, same as
+     grid-template-areas did, but without juggling two separately
+     computed widths (.layout's track + .chess-board's own width) that
+     have to match exactly — that's what broke centering last time. */
+  .layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 576px;
+    margin: 0 auto;
+    gap: 16px;
+  }
+
+  .area-opp { order: 1; }
+  .area-board { order: 2; }
+  .area-player { order: 3; }
+  .area-controls { order: 4; }
+
+  .area-board,
+  .area-opp,
+  .area-player,
+  .area-controls {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* !important is required: this element also has an inline
+     `style="display:flex"` in the HTML, and inline styles always beat
+     a stylesheet rule's specificity — a plain media-query override
+     can never win against it otherwise. */
+  .area-moves {
+    display: none !important;
+  }
+}
+
+.rail-btn:hover {
+  border-color: #4a4236 !important;
+  background: #272319 !important;
+}
+
+#btn-new-game:hover {
+  border-color: #e0a857 !important;
+  background: #332a18 !important;
+}
+
+.board-frame {
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.chess-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  width: 576px;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .4);
+  /* Pieces/labels below are sized in cqw (% of THIS element's own
+     rendered width) instead of vw, so they scale only when the board
+     itself actually changes size — not whenever the viewport does. */
+  container-type: inline-size;
+  container-name: board;
+}
+
+.sq {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  aspect-ratio: 1 / 1;
+}
+
+.sq-piece {
+  font-size: 50px; /* fallback if container queries are unsupported */
+  font-size: 8.68cqw; /* 50px at the board's 576px base width */
+  line-height: 1;
+  pointer-events: none;
+  font-family: 'Segoe UI Symbol', 'Noto Sans Symbols2', serif;
+}
+
+.sq-rank-label,
+.sq-file-label {
+  position: absolute;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; /* fallback if container queries are unsupported */
+  font-size: 1.91cqw; /* 11px at the board's 576px base width */
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.sq-rank-label {
+  top: 4px;
+  left: 5px;
+}
+
+.sq-file-label {
+  bottom: 3px;
+  right: 6px;
+}
+
+.sq-move-dot {
+  position: absolute;
+  width: 26%;
+  height: 26%;
+  border-radius: 50%;
+  background: rgba(224, 168, 87, 0.55);
+  pointer-events: none;
+}
+
+.sq-capture-ring {
+  position: absolute;
+  width: 86%;
+  height: 86%;
+  border-radius: 50%;
+  border: 3px solid rgba(224, 168, 87, 0.65); /* fallback */
+  border-width: clamp(2px, 0.52cqw, 3px);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.move-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+}
+
+.move-no {
+  width: 34px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: #6f685c;
+}
+
+.move-cell {
+  flex: 1;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  color: #cfc7b9;
+  background: transparent;
+  border-radius: 5px;
+  padding: 2px 8px;
+}
+
+.move-cell.move-cell-active {
+  font-weight: 700;
+  color: #1c1810;
+  background: #e0a857;
+}
+
+.captured-piece {
+  font-size: 19px;
+  line-height: 1;
+  margin-right: -3px;
+}

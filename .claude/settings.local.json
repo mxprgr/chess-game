@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "PowerShell(npm install)",
+      "PowerShell(Get-Command node -ErrorAction SilentlyContinue; Get-Command nvm -ErrorAction SilentlyContinue; Test-Path \"$env:ProgramFiles\\\\nodejs\\\\node.exe\")",
+      "PowerShell(& \"$env:ProgramFiles\\\\nodejs\\\\npm.cmd\" install)",
+      "PowerShell(\\(Invoke-WebRequest -Uri \"http://localhost:3000\" -UseBasicParsing\\).StatusCode)",
+      "PowerShell(Start-Process \"C:\\\\Users\\\\PC\\\\Desktop\\\\Chess\\\\index.html\")"
+    ]
+  }
+}
