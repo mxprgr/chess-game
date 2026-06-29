@@ -4,7 +4,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const { Chess } = require('chess.js');
 const { randomUUID } = require('crypto');
-const TelegramBot = require('node-telegram-bot-api');
+const { TelegramBot } = require('node-telegram-bot-api');
 
 const app = express();
 const server = http.createServer(app);
@@ -23,30 +23,46 @@ app.use(express.static(path.join(__dirname, 'public')));
 const telegramStatus = { tokenSet: Boolean(TELEGRAM_BOT_TOKEN), publicUrl: PUBLIC_URL, botUsername: null, lastError: null };
 
 if (TELEGRAM_BOT_TOKEN) {
-  const bot = new TelegramBot(TELEGRAM_BOT_TOKEN, { polling: true });
+  try {
+    const bot = new TelegramBot(TELEGRAM_BOT_TOKEN, { polling: true });
 
-  bot.getMe()
-    .then((me) => {
-      telegramStatus.botUsername = me.username;
-      console.log(`Telegram bot started (polling) as @${me.username}.`);
-    })
-    .catch((err) => {
+    // node-telegram-bot-api is an EventEmitter — an unhandled 'error' event
+    // crashes the whole Node process, taking the rest of the server down
+    // with it. These two handlers just log instead.
+    bot.on('error', (err) => {
       telegramStatus.lastError = err.message;
-      console.error('Telegram getMe failed — token is likely invalid/revoked:', err.message);
+      console.error('Telegram bot error:', err.message);
     });
 
-  bot.onText(/\/start/, (msg) => {
-    bot.sendMessage(msg.chat.id, 'Готовы сыграть? Жмите кнопку ниже, чтобы открыть шахматы.', {
-      reply_markup: {
-        inline_keyboard: [[{ text: '♞ Играть в шахматы', web_app: { url: PUBLIC_URL } }]],
-      },
+    bot.on('polling_error', (err) => {
+      telegramStatus.lastError = err.message;
+      console.error('Telegram polling error:', err.message);
     });
-  });
 
-  bot.on('polling_error', (err) => {
+    bot.getMe()
+      .then((me) => {
+        telegramStatus.botUsername = me.username;
+        console.log(`Telegram bot started (polling) as @${me.username}.`);
+      })
+      .catch((err) => {
+        telegramStatus.lastError = err.message;
+        console.error('Telegram getMe failed — token is likely invalid/revoked:', err.message);
+      });
+
+    bot.onText(/\/start/, (msg) => {
+      bot.sendMessage(msg.chat.id, 'Готовы сыграть? Жмите кнопку ниже, чтобы открыть шахматы.', {
+        reply_markup: {
+          inline_keyboard: [[{ text: '♞ Играть в шахматы', web_app: { url: PUBLIC_URL } }]],
+        },
+      }).catch((err) => {
+        telegramStatus.lastError = err.message;
+        console.error('Telegram sendMessage failed:', err.message);
+      });
+    });
+  } catch (err) {
     telegramStatus.lastError = err.message;
-    console.error('Telegram polling error:', err.message);
-  });
+    console.error('Telegram bot failed to initialize:', err.message);
+  }
 } else {
   console.log('TELEGRAM_BOT_TOKEN not set — Telegram bot disabled.');
 }
@@ -274,6 +290,9 @@ io.on('connection', (socket) => {
     }
   });
 });
+
+process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));
+process.on('uncaughtException', (err) => console.error('Uncaught exception:', err));
 
 server.listen(PORT, () => {
   console.log(`Chess server running on port ${PORT}`);
