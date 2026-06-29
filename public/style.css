@@ -213,6 +213,42 @@ html, body {
   }
 }
 
+/* ===== PORTRAIT (vertical) ONLY: board fills the full screen width,
+   with no frame/border around it. Landscape keeps the framed board. ===== */
+@media (orientation: portrait) {
+  #screen-game,
+  #screen-puzzle {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .layout {
+    max-width: 100% !important;
+  }
+
+  .area-board,
+  #puzzle-board-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .board-frame {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  .chess-board {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
 .rail-btn:hover {
   border-color: #4a4236 !important;
   background: #272319 !important;

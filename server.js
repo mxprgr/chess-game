@@ -4,6 +4,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const { Chess } = require('chess.js');
 const { randomUUID } = require('crypto');
+const TelegramBot = require('node-telegram-bot-api');
 
 const app = express();
 const server = http.createServer(app);
@@ -11,7 +12,31 @@ const io = new Server(server);
 
 const PORT = process.env.PORT || 3000;
 
+// Never hardcode the bot token here — set TELEGRAM_BOT_TOKEN as an
+// environment variable on the host (e.g. Railway's Variables tab).
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const PUBLIC_URL = process.env.PUBLIC_URL || 'https://chess-game-production-f6d1.up.railway.app';
+
 app.use(express.static(path.join(__dirname, 'public')));
+
+// ===== Telegram bot: /start sends a button that opens this app as a Telegram Web App =====
+if (TELEGRAM_BOT_TOKEN) {
+  const bot = new TelegramBot(TELEGRAM_BOT_TOKEN, { polling: true });
+
+  bot.onText(/\/start/, (msg) => {
+    bot.sendMessage(msg.chat.id, 'Готовы сыграть? Жмите кнопку ниже, чтобы открыть шахматы.', {
+      reply_markup: {
+        inline_keyboard: [[{ text: '♞ Играть в шахматы', web_app: { url: PUBLIC_URL } }]],
+      },
+    });
+  });
+
+  bot.on('polling_error', (err) => console.error('Telegram polling error:', err.message));
+
+  console.log('Telegram bot started (polling).');
+} else {
+  console.log('TELEGRAM_BOT_TOKEN not set — Telegram bot disabled.');
+}
 
 // ===== Matchmaking queue (FIFO, pairs of 2) =====
 const waitingQueue = [];

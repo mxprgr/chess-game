@@ -96,6 +96,24 @@ let stats = loadJSON(STATS_KEY, { games: 0, wins: 0, losses: 0, draws: 0 });
 let recentGames = loadJSON(RECENT_KEY, []);
 let friends = loadJSON(FRIENDS_KEY, []);
 
+// ===== TELEGRAM WEB APP =====
+// Running inside Telegram (opened via the bot's "web_app" button)? Tell the
+// client we're ready, expand to full height, and pull the player's Telegram
+// name/photo into the profile once (only before they've set their own).
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+
+  const tgUser = tg.initDataUnsafe && tg.initDataUnsafe.user;
+  if (tgUser && !profile.telegramSynced) {
+    profile.nickname = tgUser.username || tgUser.first_name || profile.nickname;
+    if (tgUser.photo_url) profile.avatar = tgUser.photo_url;
+    profile.telegramSynced = true;
+    saveJSON(PROFILE_KEY, profile);
+  }
+}
+
 function initialsOf(name) {
   return (name || '').trim().slice(0, 2).toUpperCase() || 'MS';
 }
