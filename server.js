@@ -20,8 +20,20 @@ const PUBLIC_URL = process.env.PUBLIC_URL || 'https://chess-game-production-f6d1
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ===== Telegram bot: /start sends a button that opens this app as a Telegram Web App =====
+const telegramStatus = { tokenSet: Boolean(TELEGRAM_BOT_TOKEN), publicUrl: PUBLIC_URL, botUsername: null, lastError: null };
+
 if (TELEGRAM_BOT_TOKEN) {
   const bot = new TelegramBot(TELEGRAM_BOT_TOKEN, { polling: true });
+
+  bot.getMe()
+    .then((me) => {
+      telegramStatus.botUsername = me.username;
+      console.log(`Telegram bot started (polling) as @${me.username}.`);
+    })
+    .catch((err) => {
+      telegramStatus.lastError = err.message;
+      console.error('Telegram getMe failed — token is likely invalid/revoked:', err.message);
+    });
 
   bot.onText(/\/start/, (msg) => {
     bot.sendMessage(msg.chat.id, 'Готовы сыграть? Жмите кнопку ниже, чтобы открыть шахматы.', {
@@ -31,12 +43,17 @@ if (TELEGRAM_BOT_TOKEN) {
     });
   });
 
-  bot.on('polling_error', (err) => console.error('Telegram polling error:', err.message));
-
-  console.log('Telegram bot started (polling).');
+  bot.on('polling_error', (err) => {
+    telegramStatus.lastError = err.message;
+    console.error('Telegram polling error:', err.message);
+  });
 } else {
   console.log('TELEGRAM_BOT_TOKEN not set — Telegram bot disabled.');
 }
+
+// Diagnostic endpoint — never exposes the token itself, just whether it's
+// configured and whether the bot could authenticate with Telegram.
+app.get('/api/telegram-status', (req, res) => res.json(telegramStatus));
 
 // ===== Matchmaking queue (FIFO, pairs of 2) =====
 const waitingQueue = [];
