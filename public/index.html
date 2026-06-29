@@ -20,12 +20,12 @@
       <span style="font-size:42px;line-height:1;color:#e0a857;">♞</span>
       <span style="font-family:'JetBrains Mono',monospace;font-size:17px;letter-spacing:.32em;color:#cfc7b9;font-weight:700;">GAMBIT</span>
     </div>
-    <div style="display:flex;align-items:center;gap:14px;">
+    <div id="profile-trigger" style="display:flex;align-items:center;gap:14px;cursor:pointer;" title="Профиль">
       <div style="text-align:right;">
-        <div style="font-size:17px;font-weight:700;color:#f4efe4;">maple_sente</div>
-        <div style="font-size:13px;color:#8a8275;font-family:'JetBrains Mono',monospace;">2188</div>
+        <div id="header-name" style="font-size:17px;font-weight:700;color:#f4efe4;">maple_sente</div>
+        <div id="header-rating" style="font-size:13px;color:#8a8275;font-family:'JetBrains Mono',monospace;">2188</div>
       </div>
-      <div style="width:54px;height:54px;border-radius:13px;flex:none;background:linear-gradient(145deg,#5a4a2c,#3a2f1c);border:1px solid #6b5733;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;color:#f1e7d4;">MS</div>
+      <div id="header-avatar" style="width:54px;height:54px;border-radius:13px;flex:none;background:linear-gradient(145deg,#5a4a2c,#3a2f1c);border:1px solid #6b5733;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;color:#f1e7d4;overflow:hidden;background-size:cover;background-position:center;">MS</div>
     </div>
   </div>
 
@@ -169,11 +169,11 @@
     <!-- PLAYER (you) -->
     <div class="area-player" style="background:linear-gradient(150deg,#262017,#211d16);border:1px solid #4a3d27;border-radius:12px;padding:16px;box-shadow:0 0 0 1px rgba(224,168,87,.12), 0 14px 30px -16px rgba(224,168,87,.18);">
       <div style="display:flex;align-items:center;gap:13px;">
-        <div style="width:46px;height:46px;border-radius:11px;flex:none;background:linear-gradient(145deg,#5a4a2c,#3a2f1c);border:1px solid #6b5733;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#f1e7d4;">MS</div>
+        <div id="ingame-player-avatar" style="width:46px;height:46px;border-radius:11px;flex:none;background:linear-gradient(145deg,#5a4a2c,#3a2f1c);border:1px solid #6b5733;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#f1e7d4;overflow:hidden;background-size:cover;background-position:center;">MS</div>
         <div style="flex:1;min-width:0;">
           <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:15px;font-weight:700;color:#f4efe4;">maple_sente</span>
-            <span style="font-size:11px;font-weight:600;color:#1c1810;background:#e0a857;border-radius:5px;padding:2px 6px;">2188</span>
+            <span id="ingame-player-name" style="font-size:15px;font-weight:700;color:#f4efe4;">maple_sente</span>
+            <span id="ingame-player-rating" style="font-size:11px;font-weight:600;color:#1c1810;background:#e0a857;border-radius:5px;padding:2px 6px;">2188</span>
           </div>
           <div id="player-status-row" style="display:flex;align-items:center;gap:6px;margin-top:3px;">
             <span id="player-dot" style="width:7px;height:7px;border-radius:50%;background:#e0a857;animation:tickpulse 1.4s ease-in-out infinite;"></span>
@@ -199,6 +199,120 @@
         <button id="btn-flip" class="rail-btn" style="width:44px;height:44px;flex:none;border:1px solid #322d25;background:#211e18;color:#cfc7b9;border-radius:10px;font-size:16px;cursor:pointer;" title="Flip board">⇅</button>
       </div>
       <button id="btn-new-game" class="rail-btn" style="height:40px;border:1px solid #4a3d27;background:#2c2417;color:#e0a857;border-radius:10px;font-family:'Hanken Grotesk',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Новая игра</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================== PUZZLES SCREEN ===================== -->
+<div id="screen-puzzle" class="screen hidden" style="min-height:100vh;width:100%;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 120% at 30% 0%, #1f1c16 0%, #14120d 70%);font-family:'Hanken Grotesk',system-ui,sans-serif;padding:24px;">
+
+  <div style="width:100%;max-width:880px;display:flex;flex-direction:column;gap:20px;">
+
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <button id="btn-puzzle-to-menu" class="rail-btn" style="height:38px;padding:0 16px;display:flex;align-items:center;gap:8px;border:1px solid #322d25;background:#211e18;color:#cfc7b9;border-radius:9px;font-family:'Hanken Grotesk',sans-serif;font-size:13px;font-weight:600;cursor:pointer;">← Menu</button>
+      <span id="puzzle-stats" style="font-family:'JetBrains Mono',monospace;font-size:13px;color:#8a8275;">Решено: 0 из 0</span>
+    </div>
+
+    <h1 style="margin:0;font-size:30px;font-weight:700;color:#f4efe4;text-align:center;">Тактические задачи</h1>
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:14px;background:#211e18;border:1px solid #322d25;border-radius:16px;padding:26px;">
+
+      <div id="puzzle-stars" style="font-size:20px;color:#3a352a;letter-spacing:3px;">★★★★★</div>
+      <div id="puzzle-description" style="font-size:17px;font-weight:700;color:#f4efe4;">Нажмите «Решить», чтобы начать</div>
+      <div id="puzzle-status" style="font-size:14px;font-weight:600;color:#8a8275;min-height:20px;"></div>
+
+      <div id="puzzle-board-wrap" class="board-frame hidden" style="padding:14px;border-radius:8px;background:linear-gradient(160deg,#26221b,#1c1913);box-shadow:0 28px 60px -20px rgba(0,0,0,.75), inset 0 0 0 1px rgba(224,168,87,.06);">
+        <div id="puzzle-board" class="chess-board"></div>
+      </div>
+
+      <div style="display:flex;gap:10px;width:100%;max-width:420px;margin-top:4px;">
+        <button id="btn-puzzle-action" class="rail-btn" style="flex:1;height:46px;border:1px solid #4a3d27;background:#2c2417;color:#e0a857;border-radius:10px;font-family:'Hanken Grotesk',sans-serif;font-size:14px;font-weight:700;cursor:pointer;">Решить</button>
+        <button id="btn-puzzle-reveal" class="rail-btn hidden" style="flex:1;height:46px;border:1px solid #322d25;background:#211e18;color:#cfc7b9;border-radius:10px;font-family:'Hanken Grotesk',sans-serif;font-size:13px;font-weight:600;cursor:pointer;">Показать решение</button>
+      </div>
+
+    </div>
+
+    <div style="background:#211e18;border:1px solid #322d25;border-radius:12px;padding:6px 0;">
+      <div style="padding:8px 16px 10px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#7e766a;font-weight:600;border-bottom:1px solid #2a261f;">История попыток</div>
+      <div id="puzzle-history" style="max-height:180px;overflow-y:auto;padding:4px 0;"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================== PROFILE SCREEN ===================== -->
+<div id="screen-profile" class="screen hidden" style="min-height:100vh;width:100%;display:flex;justify-content:center;background:radial-gradient(120% 120% at 30% 0%, #1f1c16 0%, #14120d 70%);font-family:'Hanken Grotesk',system-ui,sans-serif;padding:24px;">
+
+  <div style="width:100%;max-width:760px;display:flex;flex-direction:column;gap:20px;">
+
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <button id="btn-profile-to-menu" class="rail-btn" style="height:38px;padding:0 16px;display:flex;align-items:center;gap:8px;border:1px solid #322d25;background:#211e18;color:#cfc7b9;border-radius:9px;font-family:'Hanken Grotesk',sans-serif;font-size:13px;font-weight:600;cursor:pointer;">← Menu</button>
+      <h1 style="margin:0;font-size:22px;font-weight:700;color:#f4efe4;">Профиль</h1>
+      <span style="width:80px;"></span>
+    </div>
+
+    <!-- IDENTITY CARD -->
+    <div style="display:flex;align-items:center;gap:20px;background:#211e18;border:1px solid #322d25;border-radius:16px;padding:24px;">
+      <div style="position:relative;flex:none;">
+        <div id="profile-avatar" style="width:88px;height:88px;border-radius:18px;background:linear-gradient(145deg,#5a4a2c,#3a2f1c);border:1px solid #6b5733;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:#f1e7d4;overflow:hidden;background-size:cover;background-position:center;">MS</div>
+        <button id="btn-upload-avatar" title="Загрузить фото" style="position:absolute;bottom:-6px;right:-6px;width:30px;height:30px;border-radius:50%;border:1px solid #6b5733;background:#e0a857;color:#1c1810;font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;">✎</button>
+        <input id="avatar-file-input" type="file" accept="image/*" class="hidden">
+      </div>
+      <div style="flex:1;min-width:0;">
+        <label style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#7e766a;font-weight:600;">Никнейм</label>
+        <input id="nickname-input" maxlength="20" style="display:block;margin-top:6px;width:100%;max-width:280px;height:42px;padding:0 12px;background:#1a1712;border:1px solid #322d25;border-radius:9px;color:#f4efe4;font-size:16px;font-weight:700;font-family:'Hanken Grotesk',sans-serif;">
+        <div style="margin-top:8px;font-size:13px;color:#8a8275;font-family:'JetBrains Mono',monospace;">Рейтинг: <span id="profile-rating">2188</span></div>
+      </div>
+    </div>
+
+    <!-- BOARD COLOR CUSTOMIZATION -->
+    <div style="background:#211e18;border:1px solid #322d25;border-radius:16px;padding:20px;">
+      <div style="font-size:13px;font-weight:700;color:#f4efe4;margin-bottom:12px;">Цвет доски</div>
+      <div id="theme-swatches" style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;"></div>
+    </div>
+
+    <!-- STATS -->
+    <div style="background:#211e18;border:1px solid #322d25;border-radius:16px;padding:20px;">
+      <div style="font-size:13px;font-weight:700;color:#f4efe4;margin-bottom:14px;">Статистика</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+        <div style="text-align:center;background:#1a1712;border-radius:10px;padding:12px 6px;">
+          <div id="stat-games" style="font-size:22px;font-weight:700;color:#f4efe4;">0</div>
+          <div style="font-size:11px;color:#8a8275;letter-spacing:.06em;">ИГРЫ</div>
+        </div>
+        <div style="text-align:center;background:#1a1712;border-radius:10px;padding:12px 6px;">
+          <div id="stat-wins" style="font-size:22px;font-weight:700;color:#6fae9a;">0</div>
+          <div style="font-size:11px;color:#8a8275;letter-spacing:.06em;">ПОБЕДЫ</div>
+        </div>
+        <div style="text-align:center;background:#1a1712;border-radius:10px;padding:12px 6px;">
+          <div id="stat-losses" style="font-size:22px;font-weight:700;color:#c75c4f;">0</div>
+          <div style="font-size:11px;color:#8a8275;letter-spacing:.06em;">ПОРАЖЕНИЯ</div>
+        </div>
+        <div style="text-align:center;background:#1a1712;border-radius:10px;padding:12px 6px;">
+          <div id="stat-draws" style="font-size:22px;font-weight:700;color:#e0a857;">0</div>
+          <div style="font-size:11px;color:#8a8275;letter-spacing:.06em;">НИЧЬИ</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABS: RECENT GAMES / FRIENDS -->
+    <div style="background:#211e18;border:1px solid #322d25;border-radius:16px;padding:0;overflow:hidden;">
+      <div style="display:flex;border-bottom:1px solid #2a261f;">
+        <button id="tab-btn-recent" class="profile-tab-btn profile-tab-active" style="flex:1;height:46px;background:transparent;border:none;color:#f4efe4;font-weight:700;font-size:13px;cursor:pointer;">Недавние игры</button>
+        <button id="tab-btn-friends" class="profile-tab-btn" style="flex:1;height:46px;background:transparent;border:none;color:#8a8275;font-weight:700;font-size:13px;cursor:pointer;">Друзья</button>
+      </div>
+
+      <div id="tab-panel-recent" style="padding:6px 0;">
+        <div id="recent-games-list" style="max-height:260px;overflow-y:auto;"></div>
+      </div>
+
+      <div id="tab-panel-friends" class="hidden" style="padding:16px;">
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <input id="friend-name-input" placeholder="Имя друга…" style="flex:1;height:38px;padding:0 12px;background:#1a1712;border:1px solid #322d25;border-radius:8px;color:#f4efe4;font-size:13px;font-family:'Hanken Grotesk',sans-serif;">
+          <button id="btn-add-friend" class="rail-btn" style="height:38px;padding:0 16px;border:1px solid #4a3d27;background:#2c2417;color:#e0a857;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">Добавить</button>
+        </div>
+        <div id="friends-list"></div>
+      </div>
     </div>
 
   </div>

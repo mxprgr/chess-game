@@ -1,6 +1,5 @@
 const socket = io();
 
-const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
@@ -28,6 +27,7 @@ let difficulty = 4; // 1 (weakest) – 8 (strongest), chosen from the menu modal
 
 // ===== ELEMENTS =====
 const boardEl = document.getElementById('board');
+let currentBoardEl = boardEl; // renderBoard()/clicks target this — swapped to the puzzle board in puzzle mode
 const moveCounterEl = document.getElementById('move-counter');
 const gameModeLabelEl = document.getElementById('game-mode-label');
 const gameMessageEl = document.getElementById('game-message');
@@ -44,18 +44,234 @@ const oppAvatarEl = document.getElementById('opp-avatar');
 const oppNameEl = document.getElementById('opp-name');
 const oppRatingEl = document.getElementById('opp-rating');
 const btnNewGameEl = document.getElementById('btn-new-game');
+const ingamePlayerNameEl = document.getElementById('ingame-player-name');
+const ingamePlayerRatingEl = document.getElementById('ingame-player-rating');
+const ingamePlayerAvatarEl = document.getElementById('ingame-player-avatar');
 
 // ===== SCREENS =====
 const screenMenuEl = document.getElementById('screen-menu');
 const screenWaitingEl = document.getElementById('screen-waiting');
 const screenGameEl = document.getElementById('screen-game');
+const screenPuzzleEl = document.getElementById('screen-puzzle');
 const difficultyModalEl = document.getElementById('difficulty-modal');
 const difficultyLevelsEl = document.getElementById('difficulty-levels');
 const queueCounterEl = document.getElementById('queue-counter');
 
+const screenProfileEl = document.getElementById('screen-profile');
+
 function showScreen(el) {
-  [screenMenuEl, screenWaitingEl, screenGameEl].forEach((s) => s.classList.add('hidden'));
+  [screenMenuEl, screenWaitingEl, screenGameEl, screenPuzzleEl, screenProfileEl].forEach((s) => s.classList.add('hidden'));
   el.classList.remove('hidden');
+}
+
+// ===== PROFILE: nickname, avatar, board theme, stats, recent games, friends =====
+const BOARD_THEMES = {
+  classic: { name: 'Классика', light: '#e9e2cf', dark: '#5d574b', hlLight: '#d8c78c', hlDark: '#6f6440' },
+  walnut: { name: 'Орех', light: '#e8d2a6', dark: '#7b4f33', hlLight: '#d9c069', hlDark: '#8a623f' },
+  forest: { name: 'Лес', light: '#ebe7d6', dark: '#4f6b4a', hlLight: '#cfe08a', hlDark: '#5f7e52' },
+  ocean: { name: 'Океан', light: '#e3edf2', dark: '#3a6478', hlLight: '#bfe0ea', hlDark: '#4d7d92' },
+  slate: { name: 'Графит', light: '#d9d6d0', dark: '#3c3c40', hlLight: '#c9c2a8', hlDark: '#54544f' },
+};
+
+const PROFILE_KEY = 'chess_profile';
+const STATS_KEY = 'chess_stats';
+const RECENT_KEY = 'chess_recent';
+const FRIENDS_KEY = 'chess_friends';
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function saveJSON(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+let profile = loadJSON(PROFILE_KEY, { nickname: 'maple_sente', rating: 2188, avatar: null, theme: 'classic' });
+let stats = loadJSON(STATS_KEY, { games: 0, wins: 0, losses: 0, draws: 0 });
+let recentGames = loadJSON(RECENT_KEY, []);
+let friends = loadJSON(FRIENDS_KEY, []);
+
+function initialsOf(name) {
+  return (name || '').trim().slice(0, 2).toUpperCase() || 'MS';
+}
+
+function applyAvatarTo(el) {
+  if (profile.avatar) {
+    el.style.backgroundImage = `url(${profile.avatar})`;
+    el.textContent = '';
+  } else {
+    el.style.backgroundImage = 'none';
+    el.textContent = initialsOf(profile.nickname);
+  }
+}
+
+function applyProfileToUI() {
+  document.getElementById('header-name').textContent = profile.nickname;
+  document.getElementById('header-rating').textContent = profile.rating;
+  applyAvatarTo(document.getElementById('header-avatar'));
+
+  ingamePlayerNameEl.textContent = profile.nickname;
+  ingamePlayerRatingEl.textContent = profile.rating;
+  applyAvatarTo(ingamePlayerAvatarEl);
+
+  document.getElementById('profile-rating').textContent = profile.rating;
+  const nicknameInput = document.getElementById('nickname-input');
+  if (document.activeElement !== nicknameInput) nicknameInput.value = profile.nickname;
+  applyAvatarTo(document.getElementById('profile-avatar'));
+
+  document.getElementById('stat-games').textContent = stats.games;
+  document.getElementById('stat-wins').textContent = stats.wins;
+  document.getElementById('stat-losses').textContent = stats.losses;
+  document.getElementById('stat-draws').textContent = stats.draws;
+}
+
+function renderThemeSwatches() {
+  const wrap = document.getElementById('theme-swatches');
+  wrap.innerHTML = '';
+  Object.keys(BOARD_THEMES).forEach((key) => {
+    const t = BOARD_THEMES[key];
+    const sw = document.createElement('div');
+    sw.className = 'theme-swatch' + (profile.theme === key ? ' theme-swatch-active' : '');
+    sw.title = t.name;
+    sw.innerHTML = `<div style="background:${t.light}"></div><div style="background:${t.dark}"></div><div style="background:${t.dark}"></div><div style="background:${t.light}"></div>`;
+    sw.addEventListener('click', () => {
+      profile.theme = key;
+      saveJSON(PROFILE_KEY, profile);
+      renderThemeSwatches();
+      renderBoard();
+    });
+    wrap.appendChild(sw);
+  });
+}
+
+function renderRecentGames() {
+  const list = document.getElementById('recent-games-list');
+  list.innerHTML = '';
+  if (recentGames.length === 0) {
+    list.innerHTML = '<div style="padding:24px;text-align:center;color:#7e766a;font-size:13px;">Пока нет сыгранных партий</div>';
+    return;
+  }
+  recentGames.slice().reverse().forEach((g) => {
+    const row = document.createElement('div');
+    row.className = 'recent-game-row';
+    const resultColor = g.result === 'win' ? '#6fae9a' : g.result === 'loss' ? '#c75c4f' : '#e0a857';
+    const resultLabel = g.result === 'win' ? 'Победа' : g.result === 'loss' ? 'Поражение' : 'Ничья';
+    row.innerHTML = `
+      <span style="color:#cfc7b9;">vs ${g.opponent} <span style="color:#7e766a;font-size:11px;">(${g.mode})</span></span>
+      <span style="font-weight:700;color:${resultColor};">${resultLabel}</span>
+      <span style="color:#7e766a;font-family:'JetBrains Mono',monospace;font-size:12px;">${g.date}</span>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function renderFriends() {
+  const list = document.getElementById('friends-list');
+  list.innerHTML = '';
+  if (friends.length === 0) {
+    list.innerHTML = '<div style="padding:12px 4px;text-align:center;color:#7e766a;font-size:13px;">Список друзей пуст</div>';
+    return;
+  }
+  friends.forEach((name, idx) => {
+    const row = document.createElement('div');
+    row.className = 'friend-row';
+    row.innerHTML = `<span>${name}</span>`;
+    const removeBtn = document.createElement('span');
+    removeBtn.textContent = '✕';
+    removeBtn.style.cursor = 'pointer';
+    removeBtn.style.color = '#8a8275';
+    removeBtn.addEventListener('click', () => {
+      friends.splice(idx, 1);
+      saveJSON(FRIENDS_KEY, friends);
+      renderFriends();
+    });
+    row.appendChild(removeBtn);
+    list.appendChild(row);
+  });
+}
+
+document.getElementById('profile-trigger').addEventListener('click', () => {
+  renderThemeSwatches();
+  renderRecentGames();
+  renderFriends();
+  applyProfileToUI();
+  showScreen(screenProfileEl);
+});
+
+document.getElementById('btn-profile-to-menu').addEventListener('click', () => {
+  showScreen(screenMenuEl);
+});
+
+document.getElementById('nickname-input').addEventListener('input', (e) => {
+  profile.nickname = e.target.value.trim() || 'maple_sente';
+  saveJSON(PROFILE_KEY, profile);
+  applyProfileToUI();
+});
+
+document.getElementById('btn-upload-avatar').addEventListener('click', () => {
+  document.getElementById('avatar-file-input').click();
+});
+
+document.getElementById('avatar-file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    profile.avatar = reader.result;
+    saveJSON(PROFILE_KEY, profile);
+    applyProfileToUI();
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('tab-btn-recent').addEventListener('click', () => {
+  document.getElementById('tab-btn-recent').classList.add('profile-tab-active');
+  document.getElementById('tab-btn-recent').style.color = '#f4efe4';
+  document.getElementById('tab-btn-friends').classList.remove('profile-tab-active');
+  document.getElementById('tab-btn-friends').style.color = '#8a8275';
+  document.getElementById('tab-panel-recent').classList.remove('hidden');
+  document.getElementById('tab-panel-friends').classList.add('hidden');
+});
+
+document.getElementById('tab-btn-friends').addEventListener('click', () => {
+  document.getElementById('tab-btn-friends').classList.add('profile-tab-active');
+  document.getElementById('tab-btn-friends').style.color = '#f4efe4';
+  document.getElementById('tab-btn-recent').classList.remove('profile-tab-active');
+  document.getElementById('tab-btn-recent').style.color = '#8a8275';
+  document.getElementById('tab-panel-friends').classList.remove('hidden');
+  document.getElementById('tab-panel-recent').classList.add('hidden');
+});
+
+document.getElementById('btn-add-friend').addEventListener('click', () => {
+  const input = document.getElementById('friend-name-input');
+  const name = input.value.trim();
+  if (!name) return;
+  friends.push(name);
+  saveJSON(FRIENDS_KEY, friends);
+  input.value = '';
+  renderFriends();
+});
+
+function recordGameResult(result, opponentName, modeLabel) {
+  stats.games += 1;
+  if (result === 'win') stats.wins += 1;
+  else if (result === 'loss') stats.losses += 1;
+  else stats.draws += 1;
+  saveJSON(STATS_KEY, stats);
+
+  recentGames.push({
+    opponent: opponentName,
+    result,
+    mode: modeLabel,
+    date: new Date().toLocaleDateString('ru-RU'),
+  });
+  if (recentGames.length > 30) recentGames.shift();
+  saveJSON(RECENT_KEY, recentGames);
 }
 
 function opponentColor(color) {
@@ -96,7 +312,6 @@ document.getElementById('mode-bot').addEventListener('click', () => {
 document.getElementById('btn-cancel-difficulty').addEventListener('click', () => {
   difficultyModalEl.classList.add('hidden');
 });
-// "Задачи" пока без действий.
 
 // ===== ONLINE MATCHMAKING =====
 document.getElementById('mode-online').addEventListener('click', () => {
@@ -122,6 +337,7 @@ socket.on('game_start', ({ gameId: gid, color, fen }) => {
   mode = 'online';
   myColor = color;
   flipped = color === 'b';
+  currentBoardEl = boardEl;
 
   gameModeLabelEl.textContent = '10 MIN · vs PLAYER';
   oppAvatarEl.textContent = 'OP';
@@ -173,6 +389,9 @@ socket.on('game_ended', ({ reason, winnerColor }) => {
 
   showMessage(text);
   updateSideStatus();
+
+  if (reason === 'draw') recordGameResult('draw', 'соперник', 'онлайн');
+  else recordGameResult(winnerColor === myColor ? 'win' : 'loss', 'соперник', 'онлайн');
 });
 
 socket.on('opponent_disconnected', () => {
@@ -181,6 +400,7 @@ socket.on('opponent_disconnected', () => {
   stopTimer();
   showMessage('Соперник отключился от игры. Вы победили.');
   updateSideStatus();
+  recordGameResult('win', 'соперник', 'онлайн');
 });
 
 document.getElementById('btn-to-menu').addEventListener('click', () => {
@@ -198,6 +418,7 @@ function startBotGame() {
   myColor = 'w';
   gameId = null;
   flipped = false;
+  currentBoardEl = boardEl;
 
   gameModeLabelEl.textContent = '10 MIN · vs COMPUTER';
   oppAvatarEl.textContent = 'AI';
@@ -228,6 +449,7 @@ function startGameCommon() {
   timeLeft = { w: GAME_TIME_SECONDS, b: GAME_TIME_SECONDS };
 
   hideMessage();
+  applyProfileToUI();
   renderBoard();
   renderCaptured();
   renderHistory();
@@ -254,6 +476,7 @@ document.getElementById('btn-resign').addEventListener('click', () => {
   stopTimer();
   showMessage(`Вы сдались. Победили ${colorLabel(opponentColor(myColor))}.`);
   updateSideStatus();
+  recordGameResult('loss', 'Stockfish', 'бот');
 });
 
 document.getElementById('btn-draw').addEventListener('click', () => {
@@ -272,11 +495,12 @@ document.getElementById('btn-draw').addEventListener('click', () => {
   stopTimer();
   showMessage('Ничья по соглашению.');
   updateSideStatus();
+  recordGameResult('draw', 'Stockfish', 'бот');
 });
 
 // ===== BOARD RENDERING =====
 function renderBoard() {
-  boardEl.innerHTML = '';
+  currentBoardEl.innerHTML = '';
   const board = chess.board();
   const checkSquare = findKingInCheckSquare();
 
@@ -288,10 +512,11 @@ function renderBoard() {
       const square = FILES[c] + RANKS[r];
       const light = (r + c) % 2 === 0;
       const isHighlighted = lastMove && (square === lastMove.from || square === lastMove.to);
+      const theme = BOARD_THEMES[profile.theme] || BOARD_THEMES.classic;
 
       let bg;
-      if (isHighlighted) bg = light ? '#d8c78c' : '#6f6440';
-      else bg = light ? '#e9e2cf' : '#5d574b';
+      if (isHighlighted) bg = light ? theme.hlLight : theme.hlDark;
+      else bg = light ? theme.light : theme.dark;
 
       const cell = document.createElement('div');
       cell.className = 'sq';
@@ -328,17 +553,7 @@ function renderBoard() {
       const piece = board[r][c];
       if (piece) {
         const span = document.createElement('span');
-        span.className = 'sq-piece';
-        span.textContent = GLYPH[piece.type];
-        if (piece.color === 'w') {
-          span.style.color = '#f4efe4';
-          span.style.textShadow = '0 2px 3px rgba(0,0,0,.40), 0 1px 0 rgba(0,0,0,.25)';
-          span.style.webkitTextStroke = '0.6px rgba(60,52,42,.28)';
-        } else {
-          span.style.color = '#2a2620';
-          span.style.textShadow = '0 1px 0 rgba(245,240,228,.22), 0 2px 4px rgba(0,0,0,.30)';
-          span.style.webkitTextStroke = '0.5px rgba(0,0,0,.15)';
-        }
+        span.className = `sq-piece piece-sprite p-${piece.color}${piece.type}`;
         cell.appendChild(span);
       }
 
@@ -349,8 +564,11 @@ function renderBoard() {
         cell.appendChild(hint);
       }
 
-      cell.addEventListener('click', () => onSquareClick(square));
-      boardEl.appendChild(cell);
+      cell.addEventListener('click', () => {
+        if (mode === 'puzzle') onPuzzleSquareClick(square);
+        else onSquareClick(square);
+      });
+      currentBoardEl.appendChild(cell);
     }
   }
 }
@@ -497,11 +715,13 @@ function afterMove() {
 
 // ===== CAPTURED PIECES + MATERIAL =====
 function renderCaptured() {
+  // capturedByOpponent are MY pieces (myColor) the opponent took; capturedByPlayer
+  // are the OPPONENT's pieces I took — render each tray in its real chess color.
   oppCapturedEl.innerHTML = capturedByOpponent
-    .map((t) => `<span class="captured-piece" style="color:#cdc6b8;text-shadow:0 1px 1px rgba(0,0,0,.4);">${GLYPH[t]}</span>`)
+    .map((t) => `<span class="captured-piece piece-sprite p-${myColor}${t}"></span>`)
     .join('');
   playerCapturedEl.innerHTML = capturedByPlayer
-    .map((t) => `<span class="captured-piece" style="color:#7a7263;text-shadow:0 1px 1px rgba(0,0,0,.3);">${GLYPH[t]}</span>`)
+    .map((t) => `<span class="captured-piece piece-sprite p-${opponentColor(myColor)}${t}"></span>`)
     .join('');
 
   const playerMaterial = capturedByPlayer.reduce((sum, t) => sum + PIECE_VALUE[t], 0);
@@ -599,23 +819,31 @@ function handleGameEnd() {
   stopTimer();
 
   let text;
+  let result;
   if (chess.in_checkmate()) {
     const winnerColor = chess.turn() === 'w' ? 'b' : 'w';
     text = `Мат! Победили ${colorLabel(winnerColor)}.`;
+    result = winnerColor === myColor ? 'win' : 'loss';
   } else if (chess.in_stalemate()) {
     text = 'Пат — ничья.';
+    result = 'draw';
   } else if (chess.in_threefold_repetition()) {
     text = 'Ничья (троекратное повторение).';
+    result = 'draw';
   } else if (chess.insufficient_material()) {
     text = 'Ничья (недостаточно материала).';
+    result = 'draw';
   } else if (chess.in_draw()) {
     text = 'Ничья.';
+    result = 'draw';
   } else {
     text = 'Игра завершена.';
+    result = 'draw';
   }
 
   showMessage(text);
   updateSideStatus();
+  recordGameResult(result, mode === 'bot' ? 'Stockfish' : 'соперник', mode === 'bot' ? 'бот' : 'онлайн');
   return true;
 }
 
@@ -678,6 +906,7 @@ function handleTimeout(turn) {
   showMessage(`Время вышло! Победили ${colorLabel(winnerColor)}.`);
   timedOut = true;
   updateSideStatus();
+  recordGameResult(winnerColor === myColor ? 'win' : 'loss', 'Stockfish', 'бот');
 }
 
 function renderTimers() {
@@ -693,6 +922,248 @@ function formatTime(seconds) {
   return `${m}:${s}`;
 }
 
+// ===== PUZZLES =====
+const puzzleBoardEl = document.getElementById('puzzle-board');
+const puzzleBoardWrapEl = document.getElementById('puzzle-board-wrap');
+const puzzleStarsEl = document.getElementById('puzzle-stars');
+const puzzleDescriptionEl = document.getElementById('puzzle-description');
+const puzzleStatusEl = document.getElementById('puzzle-status');
+const puzzleStatsEl = document.getElementById('puzzle-stats');
+const puzzleHistoryEl = document.getElementById('puzzle-history');
+const btnPuzzleActionEl = document.getElementById('btn-puzzle-action');
+const btnPuzzleRevealEl = document.getElementById('btn-puzzle-reveal');
+
+let puzzleSolution = []; // remaining UCI moves to solve, alternating you/opponent
+let puzzleStep = 0;
+let puzzleActive = false; // true while a puzzle is loaded and waiting for your move
+let puzzleRevealed = false;
+let puzzleSolvedCount = 0;
+let puzzleAttemptsCount = 0;
+let puzzleHistoryList = [];
+let puzzleAutoplayTimer = null;
+
+function uciToMove(uci) {
+  const from = uci.slice(0, 2);
+  const to = uci.slice(2, 4);
+  const promotion = uci.length > 4 ? uci[4] : undefined;
+  return promotion ? { from, to, promotion } : { from, to };
+}
+
+function starString(n) {
+  return '★'.repeat(n) + '☆'.repeat(5 - n);
+}
+
+document.getElementById('mode-puzzle').addEventListener('click', () => {
+  showScreen(screenPuzzleEl);
+});
+
+document.getElementById('btn-puzzle-to-menu').addEventListener('click', () => {
+  clearTimeout(puzzleAutoplayTimer);
+  showScreen(screenMenuEl);
+});
+
+btnPuzzleActionEl.addEventListener('click', () => {
+  if (puzzleActive) return; // visible only when no attempt is in progress
+  loadNextPuzzle();
+});
+
+btnPuzzleRevealEl.addEventListener('click', () => {
+  if (!puzzleActive) return;
+  clearTimeout(puzzleAutoplayTimer);
+  puzzleRevealed = true;
+  clearSelection();
+
+  // Replay every remaining solution move instantly so the player sees the answer.
+  while (puzzleStep < puzzleSolution.length) {
+    const mv = uciToMove(puzzleSolution[puzzleStep]);
+    const applied = chess.move({ from: mv.from, to: mv.to, promotion: mv.promotion || 'q' });
+    if (!applied) break;
+    lastMove = { from: applied.from, to: applied.to };
+    puzzleStep += 1;
+  }
+
+  renderBoard();
+  finishPuzzle('revealed');
+});
+
+async function loadNextPuzzle() {
+  clearTimeout(puzzleAutoplayTimer);
+  puzzleActive = false;
+  btnPuzzleActionEl.disabled = true;
+  btnPuzzleActionEl.textContent = 'Загрузка…';
+  btnPuzzleRevealEl.classList.add('hidden');
+  puzzleStatusEl.textContent = '';
+
+  let data;
+  try {
+    const res = await fetch('/api/puzzle');
+    if (!res.ok) throw new Error(`bad status ${res.status}`);
+    data = await res.json();
+  } catch (e) {
+    btnPuzzleActionEl.disabled = false;
+    btnPuzzleActionEl.textContent = 'Повторить';
+    btnPuzzleActionEl.classList.remove('hidden');
+    puzzleDescriptionEl.textContent = 'Не удалось загрузить задачу';
+    puzzleStarsEl.style.color = '#3a352a';
+    puzzleStatusEl.textContent = 'Проверьте подключение к интернету и попробуйте снова.';
+    puzzleStatusEl.style.color = '#c75c4f';
+    puzzleBoardWrapEl.classList.add('hidden');
+    return;
+  }
+
+  mode = 'puzzle';
+  chess = new Chess();
+  chess.load(data.fen);
+  myColor = data.sideToMove;
+  flipped = myColor === 'b';
+  currentBoardEl = puzzleBoardEl;
+  selectedSquare = null;
+  legalTargets = [];
+  lastMove = null;
+
+  puzzleSolution = data.solution;
+  puzzleStep = 0;
+  puzzleActive = true;
+  puzzleRevealed = false;
+  puzzleAttemptsCount += 1;
+
+  puzzleDescriptionEl.textContent = data.description;
+  puzzleStarsEl.textContent = starString(data.stars);
+  puzzleStarsEl.style.color = '#e0a857';
+  puzzleStatusEl.textContent = 'Ваш ход';
+  puzzleStatusEl.style.color = '#8a8275';
+  puzzleBoardWrapEl.classList.remove('hidden');
+  btnPuzzleActionEl.classList.add('hidden');
+  btnPuzzleActionEl.disabled = false;
+  btnPuzzleRevealEl.classList.remove('hidden');
+
+  updatePuzzleStats();
+  renderBoard();
+}
+
+function onPuzzleSquareClick(square) {
+  if (!puzzleActive || puzzleRevealed) return;
+  if (chess.turn() !== myColor) return;
+
+  const piece = chess.get(square);
+
+  if (selectedSquare) {
+    const move = legalTargets.find((m) => m.to === square);
+    if (move) {
+      attemptPuzzleMove(selectedSquare, square);
+      return;
+    }
+    if (piece && piece.color === chess.turn()) {
+      selectSquare(square);
+    } else {
+      clearSelection();
+      renderBoard();
+    }
+    return;
+  }
+
+  if (piece && piece.color === chess.turn()) {
+    selectSquare(square);
+  }
+}
+
+function attemptPuzzleMove(from, to) {
+  const expected = uciToMove(puzzleSolution[puzzleStep]);
+  const applied = chess.move({ from, to, promotion: 'q' });
+  if (!applied) return;
+
+  const correct = applied.from === expected.from && applied.to === expected.to;
+
+  if (!correct) {
+    chess.undo();
+    clearSelection();
+    renderBoard();
+    puzzleStatusEl.textContent = 'Неверно ✗ Попробуйте другой ход.';
+    puzzleStatusEl.style.color = '#c75c4f';
+    return;
+  }
+
+  lastMove = { from: applied.from, to: applied.to };
+  clearSelection();
+  puzzleStep += 1;
+  puzzleStatusEl.textContent = 'Верно! ✓';
+  puzzleStatusEl.style.color = '#7fae6f';
+  renderBoard();
+
+  if (puzzleStep >= puzzleSolution.length) {
+    finishPuzzle('solved');
+    return;
+  }
+
+  // Auto-play the opponent's forced reply, then it's your move again.
+  puzzleAutoplayTimer = setTimeout(() => {
+    const reply = uciToMove(puzzleSolution[puzzleStep]);
+    const appliedReply = chess.move({ from: reply.from, to: reply.to, promotion: reply.promotion || 'q' });
+    if (appliedReply) {
+      lastMove = { from: appliedReply.from, to: appliedReply.to };
+      puzzleStep += 1;
+    }
+    renderBoard();
+
+    if (puzzleStep >= puzzleSolution.length) {
+      finishPuzzle('solved');
+    } else {
+      puzzleStatusEl.textContent = 'Верно! ✓ Ваш ход';
+      puzzleStatusEl.style.color = '#8a8275';
+    }
+  }, 550);
+}
+
+function finishPuzzle(result) {
+  puzzleActive = false;
+
+  if (result === 'solved') {
+    puzzleSolvedCount += 1;
+    puzzleStatusEl.textContent = 'Верно! ✓ Задача решена.';
+    puzzleStatusEl.style.color = '#7fae6f';
+  } else {
+    puzzleStatusEl.textContent = 'Решение показано.';
+    puzzleStatusEl.style.color = '#8a8275';
+  }
+
+  addPuzzleHistoryEntry(result);
+  updatePuzzleStats();
+
+  btnPuzzleRevealEl.classList.add('hidden');
+  btnPuzzleActionEl.textContent = 'Следующая задача →';
+  btnPuzzleActionEl.classList.remove('hidden');
+}
+
+function addPuzzleHistoryEntry(result) {
+  puzzleHistoryList.unshift({
+    description: puzzleDescriptionEl.textContent,
+    stars: puzzleStarsEl.textContent,
+    result,
+    time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+  });
+  renderPuzzleHistory();
+}
+
+function renderPuzzleHistory() {
+  puzzleHistoryEl.innerHTML = puzzleHistoryList
+    .map((entry) => {
+      const icon = entry.result === 'solved'
+        ? '<span style="color:#7fae6f;">✓</span>'
+        : '<span style="color:#8a8275;">↷</span>';
+      const label = entry.result === 'solved' ? 'Решено' : 'Показано решение';
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;font-size:13px;color:#cfc7b9;">
+        <span>${icon} ${entry.description}</span>
+        <span style="color:#9a9082;font-family:'JetBrains Mono',monospace;font-size:11px;">${entry.stars} · ${label} · ${entry.time}</span>
+      </div>`;
+    })
+    .join('');
+}
+
+function updatePuzzleStats() {
+  puzzleStatsEl.textContent = `Решено: ${puzzleSolvedCount} из ${puzzleAttemptsCount}`;
+}
+
 // ===== INIT =====
 // The menu screen is shown by default (see index.html); a match only
 // starts once a difficulty is picked (bot) or a queue pairing happens (online).
+applyProfileToUI();

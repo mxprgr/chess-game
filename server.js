@@ -32,6 +32,85 @@ function findGameBySocket(socketId) {
   return null;
 }
 
+// ===== Puzzles (Lichess API, with a small in-memory cache) =====
+const PUZZLE_CACHE_TARGET = 5;
+const puzzleCache = [];
+let puzzleFetchInFlight = false;
+
+// Lichess gives the full game PGN plus `initialPly`: the position the puzzle
+// starts from is reached by replaying the PGN UP TO AND INCLUDING that ply
+// (verified empirically — `puzzle.solution[0]` is already the first move the
+// *solver* must find from that exact position, not a pre-played setup move).
+function processLichessPuzzle(data) {
+  const { game, puzzle } = data;
+  const moves = game.pgn.trim().split(/\s+/);
+  const replay = new Chess();
+
+  for (let i = 0; i <= puzzle.initialPly; i++) {
+    if (!moves[i]) break;
+    replay.move(moves[i]);
+  }
+
+  const rating = puzzle.rating;
+  const stars = rating < 1200 ? 1 : rating < 1500 ? 2 : rating < 1800 ? 3 : rating < 2200 ? 4 : 5;
+
+  let description = 'Найдите лучший ход';
+  const mateTheme = (puzzle.themes || []).find((t) => /^mateIn\d+$/.test(t));
+  if (mateTheme) {
+    const n = mateTheme.match(/\d+/)[0];
+    description = `Мат в ${n} ход${n === '1' ? '' : 'а'}`;
+  }
+
+  return {
+    id: puzzle.id,
+    fen: replay.fen(),
+    sideToMove: replay.turn(),
+    solution: puzzle.solution,
+    rating,
+    stars,
+    description,
+  };
+}
+
+async function fetchLichessPuzzle() {
+  const res = await fetch('https://lichess.org/api/puzzle/next');
+  if (!res.ok) throw new Error(`Lichess API responded ${res.status}`);
+  const data = await res.json();
+  return processLichessPuzzle(data);
+}
+
+async function refillPuzzleCache() {
+  if (puzzleFetchInFlight) return;
+  puzzleFetchInFlight = true;
+  try {
+    while (puzzleCache.length < PUZZLE_CACHE_TARGET) {
+      puzzleCache.push(await fetchLichessPuzzle());
+    }
+  } catch (e) {
+    console.error('Failed to refill puzzle cache:', e.message);
+  } finally {
+    puzzleFetchInFlight = false;
+  }
+}
+
+refillPuzzleCache();
+
+app.get('/api/puzzle', async (req, res) => {
+  try {
+    let puzzle;
+    if (puzzleCache.length === 0) {
+      puzzle = await fetchLichessPuzzle();
+    } else {
+      puzzle = puzzleCache.shift();
+    }
+    res.json(puzzle);
+    refillPuzzleCache(); // top the cache back up in the background
+  } catch (e) {
+    console.error('Puzzle fetch failed:', e.message);
+    res.status(502).json({ error: 'puzzle_unavailable' });
+  }
+});
+
 io.on('connection', (socket) => {
   socket.on('join_queue', () => {
     if (!waitingQueue.includes(socket.id)) {
