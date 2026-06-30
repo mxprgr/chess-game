@@ -9,7 +9,9 @@ html, body {
   overflow: hidden;
 }
 
-button { font-family: inherit; cursor: pointer; }
+button { font-family: inherit; cursor: pointer; color: inherit; background: none; border: none; -webkit-appearance: none; appearance: none; }
+input { font-family: inherit; color: inherit; -webkit-appearance: none; appearance: none; }
+a { color: inherit; text-decoration: none; }
 
 ::-webkit-scrollbar { width: 0; height: 0; }
 
