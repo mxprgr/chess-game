@@ -35,7 +35,7 @@
 
     <button id="mode-online" class="mode-card green">
       <div class="card-ghost">♛</div>
-      <div class="card-icon-box white-box">⚔</div>
+      <div class="card-icon-box white-box">&#x2694;&#xFE0E;</div>
       <div class="card-body">
         <div class="card-title">Онлайн</div>
         <div class="card-sub"><span class="pulse-dot"></span><span id="online-count-label">0 в сети</span></div>
@@ -52,9 +52,9 @@
       </div>
     </button>
 
-    <button id="mode-sudoku" class="mode-card yellow">
+    <button id="mode-sudoku" class="mode-card sudoku-card">
       <div class="card-ghost" style="font-family:'Unbounded',sans-serif;font-weight:900;font-size:80px;right:-8px;bottom:-20px;">9</div>
-      <div class="card-icon-box white-box" style="font-family:'Unbounded',sans-serif;font-size:13px;font-weight:900;">9×9</div>
+      <div class="card-icon-box white-box" style="font-family:'Unbounded',sans-serif;font-size:13px;font-weight:900;">9&#xD7;9</div>
       <div class="card-body">
         <div class="card-title">Судоку</div>
         <div class="card-sub">Числовые головоломки</div>
@@ -107,12 +107,12 @@
 
   <!-- history nav + flip -->
   <div class="history-nav">
-    <button id="btn-flip" class="nav-hist-btn flip-btn" title="Перевернуть">⟲</button>
+    <button id="btn-flip" class="nav-hist-btn flip-btn" title="Перевернуть">&#x21BA;&#xFE0E;</button>
     <div class="nav-hist-sep"></div>
-    <button id="btn-nav-first"  class="nav-hist-btn">⏮</button>
-    <button id="btn-nav-prev"   class="nav-hist-btn">◀</button>
-    <button id="btn-nav-next"   class="nav-hist-btn">▶</button>
-    <button id="btn-nav-last"   class="nav-hist-btn">⏭</button>
+    <button id="btn-nav-first"  class="nav-hist-btn">&#x23EE;&#xFE0E;</button>
+    <button id="btn-nav-prev"   class="nav-hist-btn">&#x25C0;&#xFE0E;</button>
+    <button id="btn-nav-next"   class="nav-hist-btn">&#x25B6;&#xFE0E;</button>
+    <button id="btn-nav-last"   class="nav-hist-btn">&#x23ED;&#xFE0E;</button>
   </div>
 
   <!-- player -->
@@ -214,7 +214,7 @@
 <div id="screen-profile" class="screen hidden">
   <div class="screen-header">
     <h1 class="screen-title">Профиль</h1>
-    <button class="icon-btn">⚙</button>
+    <button class="icon-btn">&#x2699;&#xFE0E;</button>
   </div>
 
   <div class="profile-content">
@@ -372,6 +372,10 @@
     <div id="sudoku-board" class="sudoku-board"></div>
   </div>
 
+  <div class="sudoku-notes-bar">
+    <button id="btn-sudoku-notes" class="sudoku-notes-btn">&#x270E;&#xFE0E; Заметки</button>
+  </div>
+
   <div class="sudoku-numpad"></div>
 </div>
 
@@ -384,7 +388,7 @@
     </div>
     <div class="modal-section-lbl">Сложность</div>
     <div id="sudoku-diff-pills" class="diff-grid"></div>
-    <button id="btn-start-sudoku" class="modal-primary-btn">Начать игру</button>
+    <button id="btn-start-sudoku" class="modal-primary-btn purple">Начать игру</button>
   </div>
 </div>
 

@@ -344,8 +344,18 @@ function renderFriendsScreen({ friends=[], requestsIn=[], requestsOut=[] } = {})
           <button class="pill-btn-sm confirm">✓</button>
           <button class="pill-btn-sm" style="background:#ff7a7a;">✕</button>
         </div>`;
-      card.querySelectorAll('button')[0].addEventListener('click', () => socket.emit('accept_friend_request', { fromTgId: u.tgId }));
-      card.querySelectorAll('button')[1].addEventListener('click', () => socket.emit('decline_friend_request', { fromTgId: u.tgId }));
+      card.querySelectorAll('button')[0].addEventListener('click', () => {
+        socket.emit('accept_friend_request', { fromTgId: u.tgId });
+        card.style.transition = 'opacity .2s'; card.style.opacity = '0';
+        setTimeout(() => card.remove(), 200);
+        if (!inList.children.length) inSec.classList.add('hidden');
+      });
+      card.querySelectorAll('button')[1].addEventListener('click', () => {
+        socket.emit('decline_friend_request', { fromTgId: u.tgId });
+        card.style.transition = 'opacity .2s'; card.style.opacity = '0';
+        setTimeout(() => card.remove(), 200);
+        if (!inList.children.length) inSec.classList.add('hidden');
+      });
       inList.appendChild(card);
     });
   }
@@ -1202,6 +1212,8 @@ let sudokuPuzzle      = [];
 let sudokuSolution    = [];
 let sudokuGiven       = [];
 let sudokuUserInput   = [];
+let sudokuNotes       = [];   // 9x9 of Set<number>
+let sudokuNotesMode   = false;
 let sudokuSelected    = null;
 let sudokuMistakes    = 0;
 let sudokuSeconds     = 0;
@@ -1305,6 +1317,8 @@ function startSudokuGame() {
   sudokuSolution  = solution;
   sudokuGiven     = puzzle.map(row => row.map(v => v !== 0));
   sudokuUserInput = puzzle.map(row => [...row]);
+  sudokuNotes     = Array.from({length:9}, () => Array.from({length:9}, () => new Set()));
+  sudokuNotesMode = false;
   sudokuSelected  = null;
   sudokuMistakes  = 0;
   sudokuSeconds   = 0;
@@ -1314,6 +1328,8 @@ function startSudokuGame() {
   document.getElementById('sudoku-mistakes-count').textContent = '0';
   document.getElementById('sudoku-timer').textContent = '00:00';
   document.getElementById('sudoku-message').style.display = 'none';
+  const notesBtn = document.getElementById('btn-sudoku-notes');
+  if (notesBtn) notesBtn.classList.remove('active');
 
   sudokuTimerIntvl = setInterval(() => {
     if (!sudokuDone) { sudokuSeconds++; document.getElementById('sudoku-timer').textContent = formatTime(sudokuSeconds); }
@@ -1355,7 +1371,20 @@ function renderSudokuBoard() {
 
       if (val && !isGiven && val !== sudokuSolution[r][c]) cell.classList.add('error');
 
-      if (val) cell.textContent = val;
+      const notes = sudokuNotes[r][c];
+      if (val) {
+        cell.textContent = val;
+      } else if (notes && notes.size > 0) {
+        const grid = document.createElement('div');
+        grid.className = 'sudoku-cell-notes';
+        for (let n = 1; n <= 9; n++) {
+          const d = document.createElement('div');
+          d.className = 'sudoku-note-digit';
+          d.textContent = notes.has(n) ? n : '';
+          grid.appendChild(d);
+        }
+        cell.appendChild(grid);
+      }
 
       cell.addEventListener('click', () => {
         sudokuSelected = { r, c };
@@ -1382,6 +1411,15 @@ function renderSudokuNumpad() {
   erase.textContent = '✕ Стереть';
   erase.addEventListener('click', () => sudokuInput(0));
   pad.appendChild(erase);
+
+  // Notes toggle
+  const notesBtn = document.getElementById('btn-sudoku-notes');
+  if (notesBtn) {
+    notesBtn.onclick = () => {
+      sudokuNotesMode = !sudokuNotesMode;
+      notesBtn.classList.toggle('active', sudokuNotesMode);
+    };
+  }
 }
 
 function sudokuInput(n) {
@@ -1389,10 +1427,30 @@ function sudokuInput(n) {
   const { r, c } = sudokuSelected;
   if (sudokuGiven[r][c]) return;
 
+  if (sudokuNotesMode && n !== 0) {
+    // Toggle note
+    if (sudokuUserInput[r][c] === 0) {
+      if (sudokuNotes[r][c].has(n)) sudokuNotes[r][c].delete(n);
+      else sudokuNotes[r][c].add(n);
+    }
+    renderSudokuBoard();
+    return;
+  }
+
   if (n === 0) {
     sudokuUserInput[r][c] = 0;
+    sudokuNotes[r][c].clear();
   } else {
     sudokuUserInput[r][c] = n;
+    sudokuNotes[r][c].clear();
+    // Clear same number from notes in row, col, box
+    for (let i = 0; i < 9; i++) {
+      sudokuNotes[r][i].delete(n);
+      sudokuNotes[i][c].delete(n);
+    }
+    const br = Math.floor(r/3)*3, bc = Math.floor(c/3)*3;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) sudokuNotes[br+i][bc+j].delete(n);
+
     if (n !== sudokuSolution[r][c]) {
       sudokuMistakes++;
       document.getElementById('sudoku-mistakes-count').textContent = sudokuMistakes;
@@ -1404,7 +1462,7 @@ function sudokuInput(n) {
     } else if (sudokuCheckComplete()) {
       sudokuDone = true;
       clearInterval(sudokuTimerIntvl);
-      sudokuShowMsg(`✓ Решено за ${formatTime(sudokuSeconds)}!`);
+      sudokuShowMsg(`Решено за ${formatTime(sudokuSeconds)}!`);
     }
   }
   renderSudokuBoard();
