@@ -169,7 +169,13 @@ app.get('/api/puzzle', async (req, res) => {
   }
 });
 
+function broadcastOnlineCount() {
+  io.emit('online_count', io.sockets.sockets.size);
+}
+
 io.on('connection', (socket) => {
+  broadcastOnlineCount();
+
   socket.on('join_queue', () => {
     if (!waitingQueue.includes(socket.id)) {
       waitingQueue.push(socket.id);
@@ -277,6 +283,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    broadcastOnlineCount();
     const idx = waitingQueue.indexOf(socket.id);
     if (idx !== -1) waitingQueue.splice(idx, 1);
 

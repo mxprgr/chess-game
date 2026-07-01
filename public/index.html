@@ -14,19 +14,9 @@
 
 <!-- ===================== MENU SCREEN ===================== -->
 <div id="screen-menu" class="screen">
-  <header class="app-header">
-    <div class="logo-wrap">
-      <img src="logo.png" alt="chessnok" class="logo-img">
-    </div>
-    <button id="profile-trigger" class="profile-btn" title="Профиль">
-      <div id="header-avatar" class="nav-avatar">MS</div>
-    </button>
+  <header class="app-header-centered">
+    <img src="logo.png" alt="chessnok" class="logo-img-hero">
   </header>
-
-  <div class="menu-hero">
-    <h1 class="hero-title">Твои<br>шахматы</h1>
-    <p class="hero-sub">Сыграй партию прямо сейчас ✦</p>
-  </div>
 
   <main class="menu-cards">
     <button id="mode-bot" class="mode-card orange">
@@ -43,13 +33,13 @@
       <div class="card-icon-box white-box">⚔</div>
       <div class="card-body">
         <div class="card-title">Онлайн</div>
-        <div class="card-sub"><span class="pulse-dot"></span>1 248 в сети</div>
+        <div class="card-sub"><span class="pulse-dot"></span><span id="online-count-label">0 в сети</span></div>
       </div>
     </button>
 
     <button id="mode-puzzle" class="mode-card pink">
       <div class="card-stars">✦<span>✦</span></div>
-      <div class="card-icon-box white-box">⁅</div>
+      <div class="card-icon-box white-box">✦</div>
       <div class="card-body">
         <div class="card-title">Задачи</div>
         <div class="card-sub">Путь по карте · уровень 12</div>
@@ -59,6 +49,8 @@
   </main>
 
   <!-- hidden elements for JS compat -->
+  <button id="profile-trigger" style="display:none"></button>
+  <div id="header-avatar" style="display:none"></div>
   <span id="header-name" style="display:none">maple_sente</span>
   <span id="header-rating" style="display:none">2188</span>
 </div>
@@ -294,7 +286,9 @@
       <span class="modal-title">Одиночная игра</span>
       <button id="btn-cancel-difficulty" class="modal-close-btn">✕</button>
     </div>
-    <p class="modal-sub">Партия против бота</p>
+
+    <div class="modal-section-lbl">Режим</div>
+    <div id="variant-pills" class="pills-wrap"></div>
 
     <div class="modal-section-lbl">Формат</div>
     <div id="format-pills" class="pills-wrap"></div>
@@ -313,7 +307,10 @@
       <span class="modal-title">Игра онлайн</span>
       <button id="btn-cancel-online" class="modal-close-btn">✕</button>
     </div>
-    <p class="modal-sub"><span class="pulse-dot"></span>1 248 игроков сейчас в сети</p>
+    <p class="modal-sub"><span class="pulse-dot"></span><span id="online-count-modal">0 игроков сейчас в сети</span></p>
+
+    <div class="modal-section-lbl">Режим</div>
+    <div id="variant-pills-online" class="pills-wrap"></div>
 
     <div class="modal-section-lbl">Формат</div>
     <div id="format-pills-online" class="pills-wrap"></div>

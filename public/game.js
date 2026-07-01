@@ -4,13 +4,13 @@ const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
 
-// ===== FORMAT / DIFFICULTY STATE =====
+// ===== FORMAT / DIFFICULTY / VARIANT STATE =====
 const FORMATS = [
-  { t: '1+0',  n: 'Пуля',     time: 60   },
-  { t: '3+2',  n: 'Блиц',     time: 180  },
-  { t: '5+0',  n: 'Блиц',     time: 300  },
-  { t: '10+0', n: 'Рапид',    time: 600  },
-  { t: '30+0', n: 'Классика', time: 1800 },
+  { t: '1+0',  n: 'Пуля',     label: '1 мин',  time: 60   },
+  { t: '3+0',  n: 'Блиц',     label: '3 мин',  time: 180  },
+  { t: '5+0',  n: 'Блиц',     label: '5 мин',  time: 300  },
+  { t: '10+0', n: 'Рапид',    label: '10 мин', time: 600  },
+  { t: '30+0', n: 'Классика', label: '30 мин', time: 1800 },
 ];
 const DIFFICULTIES = [
   { t: 'Лёгкий',       n: 'для новичка', level: 2 },
@@ -18,9 +18,37 @@ const DIFFICULTIES = [
   { t: 'Сложный',      n: 'опытный',     level: 6 },
   { t: 'Гроссмейстер', n: 'максимум',    level: 8 },
 ];
+const VARIANTS = [
+  { t: 'standard', n: 'Обычные',      sub: 'классические шахматы' },
+  { t: 'chess960', n: 'Шахматы 960',  sub: 'случайная расстановка' },
+];
 let selectedFormat = '5+0';
 let gameTimeSeconds = 300;
 let selectedDiff = 'Средний';
+let selectedVariant = 'standard';
+
+// ===== CHESS 960 =====
+function generateChess960Fen() {
+  const rank = Array(8).fill(null);
+  // dark bishop on odd file (1,3,5,7)
+  rank[[1,3,5,7][Math.floor(Math.random()*4)]] = 'b';
+  // light bishop on even file (0,2,4,6)
+  rank[[0,2,4,6][Math.floor(Math.random()*4)]] = 'b';
+  // queen on any of remaining 6
+  let empty = rank.reduce((a,v,i)=>v===null?[...a,i]:a,[]);
+  rank[empty.splice(Math.floor(Math.random()*empty.length),1)[0]] = 'q';
+  // 2 knights on any of remaining 5
+  empty = rank.reduce((a,v,i)=>v===null?[...a,i]:a,[]);
+  rank[empty.splice(Math.floor(Math.random()*empty.length),1)[0]] = 'n';
+  empty = rank.reduce((a,v,i)=>v===null?[...a,i]:a,[]);
+  rank[empty.splice(Math.floor(Math.random()*empty.length),1)[0]] = 'n';
+  // remaining 3 slots: rook, king, rook
+  const last3 = rank.reduce((a,v,i)=>v===null?[...a,i]:a,[]);
+  rank[last3[0]] = 'r'; rank[last3[1]] = 'k'; rank[last3[2]] = 'r';
+  const blackRank = rank.join('');
+  const whiteRank = rank.map(p=>p.toUpperCase()).join('');
+  return `${blackRank}/pppppppp/8/8/8/8/PPPPPPPP/${whiteRank} w KQkq - 0 1`;
+}
 
 // ===== GAME STATE =====
 let chess = new Chess();
@@ -413,7 +441,24 @@ function recordGameResult(result, opponentName, modeLabel) {
   saveJSON(RECENT_KEY, recentGames);
 }
 
-// ===== FORMAT / DIFFICULTY MODAL HELPERS =====
+// ===== FORMAT / DIFFICULTY / VARIANT MODAL HELPERS =====
+function renderVariantPills(containerId, isOnline) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = '';
+  VARIANTS.forEach((v) => {
+    const btn = document.createElement('button');
+    const active = v.t === selectedVariant;
+    btn.className = 'format-pill' + (active ? (isOnline ? ' active-green' : ' active') : '');
+    btn.innerHTML = `<div class="pill-time">${v.n}</div><div class="pill-name">${v.sub}</div>`;
+    btn.addEventListener('click', () => {
+      selectedVariant = v.t;
+      renderVariantPills(containerId, isOnline);
+    });
+    container.appendChild(btn);
+  });
+}
+
 function renderFormatPills(containerId, isOnline) {
   const container = document.getElementById(containerId);
   if (!container) return;
@@ -422,7 +467,7 @@ function renderFormatPills(containerId, isOnline) {
     const btn = document.createElement('button');
     const active = f.t === selectedFormat;
     btn.className = 'format-pill' + (active ? (isOnline ? ' active-green' : ' active') : '');
-    btn.innerHTML = `<div class="pill-time">${f.t}</div><div class="pill-name">${f.n}</div>`;
+    btn.innerHTML = `<div class="pill-time">${f.label}</div><div class="pill-name">${f.n}</div>`;
     btn.addEventListener('click', () => {
       selectedFormat   = f.t;
       gameTimeSeconds  = f.time;
@@ -451,6 +496,7 @@ function renderDiffPills() {
 
 // ===== SOLO MODAL =====
 document.getElementById('mode-bot').addEventListener('click', () => {
+  renderVariantPills('variant-pills', false);
   renderFormatPills('format-pills', false);
   renderDiffPills();
   difficultyModalEl.classList.remove('hidden');
@@ -471,6 +517,7 @@ document.getElementById('btn-start-solo').addEventListener('click', () => {
 
 // ===== ONLINE MODAL =====
 document.getElementById('mode-online').addEventListener('click', () => {
+  renderVariantPills('variant-pills-online', true);
   renderFormatPills('format-pills-online', true);
   modalOnlineEl.classList.remove('hidden');
 });
@@ -587,7 +634,8 @@ function startBotGame() {
   currentBoardEl = boardEl;
 
   const fmt = FORMATS.find((f) => f.t === selectedFormat) || FORMATS[2];
-  gameModeLabelEl.textContent = `${fmt.n} · ${selectedFormat}`;
+  const is960 = selectedVariant === 'chess960';
+  gameModeLabelEl.textContent = `${fmt.n} · ${fmt.label}${is960 ? ' · 960' : ''}`;
 
   oppAvatarEl.textContent = '♟';
   oppAvatarEl.style.backgroundImage = 'none';
@@ -598,6 +646,10 @@ function startBotGame() {
   btnNewGameEl.classList.remove('hidden');
 
   chess = new Chess();
+  if (is960) {
+    const fen960 = generateChess960Fen();
+    chess.load(fen960);
+  }
   startGameCommon();
 }
 
@@ -1313,6 +1365,22 @@ function renderPuzzleHistory() {
 
 function updatePuzzleStats() {
   puzzleStatsEl.textContent = `Решено: ${puzzleSolvedCount} из ${puzzleAttemptsCount}`;
+}
+
+// ===== ONLINE COUNT =====
+socket.on('online_count', (count) => {
+  const label = `${count} ${pluralPlayers(count)} в сети`;
+  const el1 = document.getElementById('online-count-label');
+  const el2 = document.getElementById('online-count-modal');
+  if (el1) el1.textContent = label;
+  if (el2) el2.textContent = `${count} ${pluralPlayers(count)} сейчас в сети`;
+});
+
+function pluralPlayers(n) {
+  const mod10 = n % 10, mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'игрок';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'игрока';
+  return 'игроков';
 }
 
 // ===== INIT =====
