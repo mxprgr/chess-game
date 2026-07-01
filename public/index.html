@@ -18,6 +18,11 @@
     <img src="logo.png" alt="chessnok" class="logo-img-hero">
   </header>
 
+  <div class="menu-hero">
+    <h1 class="hero-title">Время размять мозги</h1>
+    <p class="hero-sub">Выбери режим и начни игру</p>
+  </div>
+
   <main class="menu-cards">
     <button id="mode-bot" class="mode-card orange">
       <div class="card-ghost">♜</div>
@@ -81,10 +86,8 @@
     <div class="player-info">
       <div class="player-name-row">
         <span id="opp-name">Stockfish</span>
-        <span id="opp-rating" class="rating-badge">2400</span>
       </div>
-      <div id="opp-status" class="player-sub">Компьютер · Уровень 4</div>
-      <div id="opp-captured" class="captured-row"></div>
+      <div id="opp-status" class="player-sub">Компьютер</div>
     </div>
     <div id="opp-clock" class="clock">10:00</div>
   </div>
@@ -94,21 +97,24 @@
     <div id="board" class="chess-board"></div>
   </div>
 
+  <!-- history nav -->
+  <div class="history-nav">
+    <button id="btn-nav-first"  class="nav-hist-btn">⏮</button>
+    <button id="btn-nav-prev"   class="nav-hist-btn">◀</button>
+    <button id="btn-nav-next"   class="nav-hist-btn">▶</button>
+    <button id="btn-nav-last"   class="nav-hist-btn">⏭</button>
+  </div>
+
   <!-- player -->
   <div class="player-row player-you">
     <div id="ingame-player-avatar" class="player-avatar pink">MS</div>
     <div class="player-info">
       <div class="player-name-row">
         <span id="ingame-player-name">maple_sente</span>
-        <span id="ingame-player-rating" class="rating-badge you-badge">2188</span>
       </div>
       <div id="player-status-row" class="player-status-row">
         <span id="player-dot" class="status-dot"></span>
         <span id="player-status" class="player-status-text">Ваш ход</span>
-      </div>
-      <div class="captured-player-wrap">
-        <div id="player-captured" class="captured-row"></div>
-        <span id="material-diff" class="material-diff"></span>
       </div>
     </div>
     <div id="player-clock" class="clock clock-you">10:00</div>
@@ -121,14 +127,14 @@
   </div>
   <button id="btn-new-game" class="ctrl-btn-new hidden">Новая игра</button>
 
-  <!-- hidden move counter for JS compat -->
+  <!-- hidden compat -->
   <span id="move-counter" style="display:none">Move 1</span>
-
-  <!-- moves panel (hidden on mobile) -->
-  <div class="moves-panel">
-    <div class="moves-panel-hdr">Ходы</div>
-    <div id="moves-list"></div>
-  </div>
+  <div id="moves-list" style="display:none"></div>
+  <div id="opp-captured" style="display:none"></div>
+  <div id="player-captured" style="display:none"></div>
+  <span id="material-diff" style="display:none"></span>
+  <span id="opp-rating" style="display:none"></span>
+  <span id="ingame-player-rating" style="display:none"></span>
 </div>
 
 <!-- ===================== TASKS SCREEN ===================== -->
@@ -150,21 +156,36 @@
 <div id="screen-friends" class="screen hidden blue-bg">
   <div class="screen-header">
     <h1 class="screen-title">Друзья</h1>
-    <button id="btn-friends-add-toggle" class="pill-btn-sm">+ Добавить</button>
   </div>
 
-  <div id="friends-add-form" class="friends-add-form hidden">
-    <input id="friend-name-input-screen" placeholder="Имя друга…" class="search-input">
-    <button id="btn-add-friend-screen" class="pill-btn-sm confirm">Добавить</button>
+  <!-- Search -->
+  <div class="friends-search-wrap">
+    <div class="friends-search-row">
+      <input id="friends-screen-search" placeholder="@telegram_ник" class="search-input" autocapitalize="none" autocorrect="off">
+      <button id="btn-find-friend" class="pill-btn-sm">Найти</button>
+    </div>
+    <div id="friend-search-result" class="friend-search-result hidden"></div>
   </div>
 
-  <div class="friends-search">
-    <input id="friends-screen-search" placeholder="Поиск по нику…" class="search-input">
+  <!-- Incoming requests -->
+  <div id="friends-incoming-section" class="friends-section hidden">
+    <div class="friends-section-label">Входящие заявки</div>
+    <div id="friends-incoming-list"></div>
   </div>
 
-  <div id="friends-screen-list" class="friends-screen-list"></div>
+  <!-- Outgoing requests -->
+  <div id="friends-outgoing-section" class="friends-section hidden">
+    <div class="friends-section-label">Отправленные заявки</div>
+    <div id="friends-outgoing-list"></div>
+  </div>
 
-  <!-- hidden elements for JS compat (profile tab) -->
+  <!-- Friends list -->
+  <div class="friends-section">
+    <div class="friends-section-label">Мои друзья</div>
+    <div id="friends-screen-list" class="friends-screen-list"></div>
+  </div>
+
+  <!-- hidden compat -->
   <div style="display:none">
     <input id="friend-name-input">
     <button id="btn-add-friend"></button>
@@ -173,6 +194,9 @@
     <button id="tab-btn-friends"></button>
     <div id="tab-panel-recent"></div>
     <div id="tab-panel-friends"></div>
+    <button id="btn-friends-add-toggle"></button>
+    <input id="friend-name-input-screen">
+    <button id="btn-add-friend-screen"></button>
   </div>
 </div>
 
@@ -194,7 +218,7 @@
       <div class="identity-info">
         <label class="field-label">Никнейм</label>
         <input id="nickname-input" maxlength="20" class="nickname-input">
-        <div class="profile-sub">Рейтинг: <span id="profile-rating">2188</span></div>
+        <div class="profile-sub" id="profile-tg-handle"></div>
       </div>
     </div>
 
@@ -316,6 +340,18 @@
     <div id="format-pills-online" class="pills-wrap"></div>
 
     <button id="btn-start-online" class="modal-primary-btn green">Найти соперника</button>
+  </div>
+</div>
+
+<!-- ===================== FRIEND INVITE MODAL ===================== -->
+<div id="modal-friend-invite" class="modal-overlay hidden">
+  <div class="modal-sheet">
+    <div class="modal-header-row">
+      <span class="modal-title">Приглашение</span>
+      <button id="btn-decline-invite" class="modal-close-btn">✕</button>
+    </div>
+    <p class="modal-sub" id="invite-from-name">Друг приглашает тебя сыграть</p>
+    <button id="btn-accept-invite" class="modal-primary-btn green">Принять</button>
   </div>
 </div>
 
