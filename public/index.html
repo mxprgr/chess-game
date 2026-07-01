@@ -51,6 +51,15 @@
         <div class="card-bar"><div id="menu-tasks-fill" style="width:72%"></div></div>
       </div>
     </button>
+
+    <button id="mode-sudoku" class="mode-card yellow">
+      <div class="card-ghost" style="font-family:'Unbounded',sans-serif;font-weight:900;font-size:80px;right:-8px;bottom:-20px;">9</div>
+      <div class="card-icon-box white-box" style="font-family:'Unbounded',sans-serif;font-size:13px;font-weight:900;">9×9</div>
+      <div class="card-body">
+        <div class="card-title">Судоку</div>
+        <div class="card-sub">Числовые головоломки</div>
+      </div>
+    </button>
   </main>
 
   <!-- hidden elements for JS compat -->
@@ -75,7 +84,6 @@
   <div class="game-topbar">
     <button id="btn-to-menu" class="icon-btn">←</button>
     <span id="game-mode-label" class="game-pill">Блиц · 5+0</span>
-    <button id="btn-flip" class="icon-btn yellow" title="Перевернуть">⟲</button>
   </div>
 
   <div id="game-message" class="game-message" style="display:none"></div>
@@ -97,8 +105,10 @@
     <div id="board" class="chess-board"></div>
   </div>
 
-  <!-- history nav -->
+  <!-- history nav + flip -->
   <div class="history-nav">
+    <button id="btn-flip" class="nav-hist-btn flip-btn" title="Перевернуть">⟲</button>
+    <div class="nav-hist-sep"></div>
     <button id="btn-nav-first"  class="nav-hist-btn">⏮</button>
     <button id="btn-nav-prev"   class="nav-hist-btn">◀</button>
     <button id="btn-nav-next"   class="nav-hist-btn">▶</button>
@@ -106,7 +116,7 @@
   </div>
 
   <!-- player -->
-  <div class="player-row player-you">
+  <div class="player-row">
     <div id="ingame-player-avatar" class="player-avatar pink">MS</div>
     <div class="player-info">
       <div class="player-name-row">
@@ -340,6 +350,41 @@
     <div id="format-pills-online" class="pills-wrap"></div>
 
     <button id="btn-start-online" class="modal-primary-btn green">Найти соперника</button>
+  </div>
+</div>
+
+<!-- ===================== SUDOKU SCREEN ===================== -->
+<div id="screen-sudoku" class="screen hidden no-nav">
+  <div class="game-topbar">
+    <button id="btn-sudoku-to-menu" class="icon-btn">←</button>
+    <span id="sudoku-mode-label" class="game-pill">Судоку · Средний</span>
+    <div id="sudoku-timer" class="sudoku-timer-pill">00:00</div>
+  </div>
+
+  <div id="sudoku-message" class="game-message" style="display:none"></div>
+
+  <div class="sudoku-info-row">
+    <div class="sudoku-mistakes-label">Ошибки: <span id="sudoku-mistakes-count">0</span>/3</div>
+    <button id="btn-sudoku-new" class="pill-btn-sm">Новая игра</button>
+  </div>
+
+  <div class="board-outer">
+    <div id="sudoku-board" class="sudoku-board"></div>
+  </div>
+
+  <div class="sudoku-numpad"></div>
+</div>
+
+<!-- ===================== SUDOKU MODAL ===================== -->
+<div id="modal-sudoku" class="modal-overlay hidden">
+  <div class="modal-sheet">
+    <div class="modal-header-row">
+      <span class="modal-title">Судоку</span>
+      <button id="btn-cancel-sudoku" class="modal-close-btn">✕</button>
+    </div>
+    <div class="modal-section-lbl">Сложность</div>
+    <div id="sudoku-diff-pills" class="diff-grid"></div>
+    <button id="btn-start-sudoku" class="modal-primary-btn">Начать игру</button>
   </div>
 </div>
 

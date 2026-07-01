@@ -104,16 +104,17 @@ const screenPuzzleEl  = document.getElementById('screen-puzzle');
 const screenProfileEl = document.getElementById('screen-profile');
 const screenTasksEl   = document.getElementById('screen-tasks');
 const screenFriendsEl = document.getElementById('screen-friends');
+const screenSudokuEl  = document.getElementById('screen-sudoku');
 const difficultyModalEl = document.getElementById('difficulty-modal');
 const modalOnlineEl   = document.getElementById('modal-online');
 const queueCounterEl  = document.getElementById('queue-counter');
 const bottomNavEl     = document.getElementById('bottom-nav');
 
 function showScreen(el) {
-  [screenMenuEl, screenWaitingEl, screenGameEl, screenPuzzleEl, screenProfileEl, screenTasksEl, screenFriendsEl]
+  [screenMenuEl, screenWaitingEl, screenGameEl, screenPuzzleEl, screenProfileEl, screenTasksEl, screenFriendsEl, screenSudokuEl]
     .forEach((s) => s.classList.add('hidden'));
   el.classList.remove('hidden');
-  const noNav = [screenGameEl, screenPuzzleEl, screenWaitingEl].includes(el);
+  const noNav = [screenGameEl, screenPuzzleEl, screenWaitingEl, screenSudokuEl].includes(el);
   bottomNavEl.style.display = noNav ? 'none' : '';
   if (!noNav) {
     const key = el===screenMenuEl?'menu':el===screenTasksEl?'tasks':el===screenFriendsEl?'friends':el===screenProfileEl?'profile':null;
@@ -1186,6 +1187,240 @@ function pluralPlayers(n) {
   if (m10===1&&m100!==11) return 'игрок';
   if (m10>=2&&m10<=4&&(m100<10||m100>=20)) return 'игрока';
   return 'игроков';
+}
+
+// ===== SUDOKU =====
+const SUDOKU_DIFFS = [
+  { t:'Лёгкий',  n:'45 подсказок', clues: 45 },
+  { t:'Средний', n:'36 подсказок', clues: 36 },
+  { t:'Сложный', n:'28 подсказок', clues: 28 },
+  { t:'Эксперт', n:'22 подсказки', clues: 22 },
+];
+
+let sudokuDiff        = 'Средний';
+let sudokuPuzzle      = [];
+let sudokuSolution    = [];
+let sudokuGiven       = [];
+let sudokuUserInput   = [];
+let sudokuSelected    = null;
+let sudokuMistakes    = 0;
+let sudokuSeconds     = 0;
+let sudokuTimerIntvl  = null;
+let sudokuDone        = false;
+
+// Open sudoku modal
+document.getElementById('mode-sudoku').addEventListener('click', () => {
+  renderSudokuDiffPills();
+  document.getElementById('modal-sudoku').classList.remove('hidden');
+});
+document.getElementById('btn-cancel-sudoku').addEventListener('click', () => {
+  document.getElementById('modal-sudoku').classList.add('hidden');
+});
+document.getElementById('modal-sudoku').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('modal-sudoku')) document.getElementById('modal-sudoku').classList.add('hidden');
+});
+document.getElementById('btn-start-sudoku').addEventListener('click', () => {
+  document.getElementById('modal-sudoku').classList.add('hidden');
+  startSudokuGame();
+});
+document.getElementById('btn-sudoku-to-menu').addEventListener('click', () => {
+  clearInterval(sudokuTimerIntvl);
+  showScreen(screenMenuEl);
+});
+document.getElementById('btn-sudoku-new').addEventListener('click', () => startSudokuGame());
+
+function renderSudokuDiffPills() {
+  const c = document.getElementById('sudoku-diff-pills');
+  c.innerHTML = '';
+  SUDOKU_DIFFS.forEach((d) => {
+    const btn = document.createElement('button');
+    btn.className = 'diff-pill' + (d.t === sudokuDiff ? ' active' : '');
+    btn.innerHTML = `<div class="pill-time">${d.t}</div><div class="pill-name">${d.n}</div>`;
+    btn.addEventListener('click', () => { sudokuDiff = d.t; renderSudokuDiffPills(); });
+    c.appendChild(btn);
+  });
+}
+
+// ── Generation (shuffle-based, instant) ──
+function sudokuShuffle(arr) { return [...arr].sort(() => Math.random() - .5); }
+
+function generateSudoku(clues) {
+  // Start with a valid base board, then shuffle rows/cols/numbers
+  const base = [
+    [1,2,3,4,5,6,7,8,9],
+    [4,5,6,7,8,9,1,2,3],
+    [7,8,9,1,2,3,4,5,6],
+    [2,3,4,5,6,7,8,9,1],
+    [5,6,7,8,9,1,2,3,4],
+    [8,9,1,2,3,4,5,6,7],
+    [3,4,5,6,7,8,9,1,2],
+    [6,7,8,9,1,2,3,4,5],
+    [9,1,2,3,4,5,6,7,8],
+  ];
+  // Shuffle rows within each band
+  for (let b = 0; b < 3; b++) {
+    const order = sudokuShuffle([0,1,2]);
+    const tmp = [base[b*3], base[b*3+1], base[b*3+2]];
+    order.forEach((o, i) => { base[b*3+i] = tmp[o]; });
+  }
+  // Shuffle cols within each stack
+  for (let s = 0; s < 3; s++) {
+    const order = sudokuShuffle([0,1,2]);
+    for (let r = 0; r < 9; r++) {
+      const tmp = [base[r][s*3], base[r][s*3+1], base[r][s*3+2]];
+      order.forEach((o, i) => { base[r][s*3+i] = tmp[o]; });
+    }
+  }
+  // Shuffle row bands
+  const bandOrder = sudokuShuffle([0,1,2]);
+  const rows = base.map(r => [...r]);
+  bandOrder.forEach((b, i) => {
+    base[i*3]   = rows[b*3];
+    base[i*3+1] = rows[b*3+1];
+    base[i*3+2] = rows[b*3+2];
+  });
+  // Remap numbers
+  const numMap = sudokuShuffle([1,2,3,4,5,6,7,8,9]);
+  const sol = base.map(row => row.map(v => numMap[v - 1]));
+
+  // Remove cells
+  const puzzle = sol.map(r => [...r]);
+  const indices = sudokuShuffle(Array.from({length:81}, (_, i) => i));
+  let removed = 0;
+  for (const idx of indices) {
+    if (removed >= 81 - clues) break;
+    puzzle[Math.floor(idx/9)][idx%9] = 0;
+    removed++;
+  }
+  return { puzzle, solution: sol };
+}
+
+// ── Game start ──
+function startSudokuGame() {
+  clearInterval(sudokuTimerIntvl);
+  const diffObj = SUDOKU_DIFFS.find(d => d.t === sudokuDiff) || SUDOKU_DIFFS[1];
+  const { puzzle, solution } = generateSudoku(diffObj.clues);
+
+  sudokuPuzzle    = puzzle;
+  sudokuSolution  = solution;
+  sudokuGiven     = puzzle.map(row => row.map(v => v !== 0));
+  sudokuUserInput = puzzle.map(row => [...row]);
+  sudokuSelected  = null;
+  sudokuMistakes  = 0;
+  sudokuSeconds   = 0;
+  sudokuDone      = false;
+
+  document.getElementById('sudoku-mode-label').textContent = `Судоку · ${sudokuDiff}`;
+  document.getElementById('sudoku-mistakes-count').textContent = '0';
+  document.getElementById('sudoku-timer').textContent = '00:00';
+  document.getElementById('sudoku-message').style.display = 'none';
+
+  sudokuTimerIntvl = setInterval(() => {
+    if (!sudokuDone) { sudokuSeconds++; document.getElementById('sudoku-timer').textContent = formatTime(sudokuSeconds); }
+  }, 1000);
+
+  renderSudokuBoard();
+  renderSudokuNumpad();
+  showScreen(screenSudokuEl);
+}
+
+// ── Board render ──
+function renderSudokuBoard() {
+  const boardEl = document.getElementById('sudoku-board');
+  boardEl.innerHTML = '';
+  const selVal = sudokuSelected ? sudokuUserInput[sudokuSelected.r][sudokuSelected.c] : 0;
+
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'sudoku-cell';
+
+      if (c === 2 || c === 5) cell.classList.add('block-right');
+      if (r === 2 || r === 5) cell.classList.add('block-bottom');
+
+      const val     = sudokuUserInput[r][c];
+      const isGiven = sudokuGiven[r][c];
+      const isSel   = sudokuSelected && sudokuSelected.r === r && sudokuSelected.c === c;
+      const isRelated = sudokuSelected && !isSel && (
+        sudokuSelected.r === r || sudokuSelected.c === c ||
+        (Math.floor(sudokuSelected.r/3) === Math.floor(r/3) && Math.floor(sudokuSelected.c/3) === Math.floor(c/3))
+      );
+
+      if (isGiven) cell.classList.add('given');
+      else if (val) cell.classList.add('user-fill');
+
+      if (isSel)          cell.classList.add('selected');
+      else if (isRelated) cell.classList.add('related');
+      else if (selVal && val === selVal && val !== 0) cell.classList.add('same-num');
+
+      if (val && !isGiven && val !== sudokuSolution[r][c]) cell.classList.add('error');
+
+      if (val) cell.textContent = val;
+
+      cell.addEventListener('click', () => {
+        sudokuSelected = { r, c };
+        renderSudokuBoard();
+      });
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+// ── Numpad ──
+function renderSudokuNumpad() {
+  const pad = document.querySelector('.sudoku-numpad');
+  pad.innerHTML = '';
+  for (let n = 1; n <= 9; n++) {
+    const btn = document.createElement('button');
+    btn.className = 'sudoku-num-btn';
+    btn.textContent = n;
+    btn.addEventListener('click', () => sudokuInput(n));
+    pad.appendChild(btn);
+  }
+  const erase = document.createElement('button');
+  erase.className = 'sudoku-num-btn erase';
+  erase.textContent = '✕ Стереть';
+  erase.addEventListener('click', () => sudokuInput(0));
+  pad.appendChild(erase);
+}
+
+function sudokuInput(n) {
+  if (!sudokuSelected || sudokuDone) return;
+  const { r, c } = sudokuSelected;
+  if (sudokuGiven[r][c]) return;
+
+  if (n === 0) {
+    sudokuUserInput[r][c] = 0;
+  } else {
+    sudokuUserInput[r][c] = n;
+    if (n !== sudokuSolution[r][c]) {
+      sudokuMistakes++;
+      document.getElementById('sudoku-mistakes-count').textContent = sudokuMistakes;
+      if (sudokuMistakes >= 3) {
+        sudokuDone = true;
+        clearInterval(sudokuTimerIntvl);
+        sudokuShowMsg('Слишком много ошибок! Нажми «Новая игра».');
+      }
+    } else if (sudokuCheckComplete()) {
+      sudokuDone = true;
+      clearInterval(sudokuTimerIntvl);
+      sudokuShowMsg(`✓ Решено за ${formatTime(sudokuSeconds)}!`);
+    }
+  }
+  renderSudokuBoard();
+}
+
+function sudokuCheckComplete() {
+  for (let r = 0; r < 9; r++)
+    for (let c = 0; c < 9; c++)
+      if (sudokuUserInput[r][c] !== sudokuSolution[r][c]) return false;
+  return true;
+}
+
+function sudokuShowMsg(text) {
+  const el = document.getElementById('sudoku-message');
+  el.textContent = text;
+  el.style.display = 'block';
 }
 
 // ===== INIT =====
